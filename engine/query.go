@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/Bz-Lxt/configpin/clock"
 	"github.com/Bz-Lxt/configpin/event"
@@ -104,14 +105,23 @@ func (v *Vault) Unpin(ctx context.Context, key string) error {
 	if !info.IsPinned() {
 		return nil
 	}
-	// 用当前版本号做一次幂等的 pin 回写即可解除：把钉住指针清零。
 	now := clock.Format(v.clock.Now())
 	if err := v.db.RecordRollback(ctx, key, info.Current, now); err != nil {
 		return err
 	}
+	snap := v.versionSnapshot(ctx, key, info.Pinned)
 	v.metric.Add("unpin", 1)
-	v.events.Publish(event.Event{Kind: "unpin", ID: key})
+	v.events.Publish(event.Event{Kind: "unpin", ID: key, Note: strconv.FormatInt(snap.Version, 10)})
 	return nil
+}
+
+// versionSnapshot 取 key 指定版本的只读快照，供审计事件携带版本号。
+func (v *Vault) versionSnapshot(ctx context.Context, key string, version int64) *types.Version {
+	ver, err := v.db.GetVersion(ctx, key, version)
+	if err != nil {
+		return nil
+	}
+	return &ver
 }
 
 // KeysCount 返回 key 总数。
