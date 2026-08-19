@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>configpin</title>
+<style>
+body{font-family:ui-sans-serif,system-ui;margin:0;background:#0b1220;color:#e5eefc}
+header{padding:20px 28px;background:#111b2e;border-bottom:1px solid #243044}
+main{padding:24px 28px;display:grid;gap:16px}
+card{display:block;background:#152238;border:1px solid #243044;border-radius:12px;padding:16px}
+a{color:#7dd3fc}
+code{background:#1b2942;padding:2px 6px;border-radius:6px}
+</style></head>
+<body>
+<header><h1>configpin 运维页</h1><p>配置钉住库 · 时区 Asia/Shanghai · 持久化 SQLite + WAL</p></header>
+<main>
+<card><h2>健康</h2><p><a href="/health">/health</a> 返回 200。</p></card>
+<card><h2>接口</h2><p>HTTP JSON，数据落在容器 <code>/data</code>。</p>
+<ul>
+<li><code>GET /v1/kv</code> 列出全部 key</li>
+<li><code>GET /v1/kv?key=K</code> 读取当前生效版本</li>
+<li><code>GET /v1/kv?key=K&amp;history=1</code> 列出版本历史</li>
+<li><code>POST /v1/kv</code> 写入新版本</li>
+<li><code>POST /v1/pin</code> 钉住版本</li>
+<li><code>POST /v1/rollback</code> 回滚到版本</li>
+</ul></card>
+<card><h2>语义</h2><p>Pin 之后 Put 新版本不改 Get；Rollback 到某版本后 Get 回到该值。重启重放 WAL 使最后一次成功提交可见。</p></card>
+</main>
+</body></html>

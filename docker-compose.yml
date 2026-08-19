@@ -1,0 +1,27 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: benzhi.Dockerfile
+    environment:
+      - TZ=Asia/Shanghai
+      - CONFIGPIN_DIR=/data
+      - CONFIGPIN_ADDR=:8080
+    ports:
+      - "18124:8080"
+    volumes:
+      - app-data:/data
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - go build -o /tmp/configpin ./cmd/configpin && /tmp/configpin -addr :8080 -data /data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ': </dev/tcp/127.0.0.1/8080'"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+      start_period: 3s
+
+volumes:
+  app-data:
