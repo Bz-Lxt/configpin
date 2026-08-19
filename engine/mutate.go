@@ -19,32 +19,26 @@ func (v *Vault) Put(ctx context.Context, key, value string) (types.Version, erro
 		return types.Version{}, types.ErrCanceled
 	}
 	v.mu.Lock()
+	defer v.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		v.mu.Unlock()
 		return types.Version{}, types.ErrCanceled
 	}
 	key, err := v.validateKey(key)
 	if err != nil {
-		v.mu.Unlock()
 		return types.Version{}, err
 	}
 	value = v.clipValue(value)
-	// 版本号在持锁区间内分配后即释放，写锁只覆盖落库与审计，
-	// 让并发的 Put 在分配与落库之间各自推进，缩短写临界区。
+	now := clock.Format(v.clock.Now())
 	version, err := v.db.NextVersion(ctx, key)
-	v.mu.Unlock()
 	if err != nil {
 		return types.Version{}, err
 	}
-	now := clock.Format(v.clock.Now())
 	p := wal.Payload{Key: key, Version: version, Value: value, Stamp: now}
 	body, _ := json.Marshal(p)
 	if err := v.wal.Append(wal.Record{Op: catalog.Ops[0], Body: body, Stamp: now}); err != nil {
 		return types.Version{}, err
 	}
 	rec := types.Version{Key: key, Version: version, Value: value, Stamp: now, Status: types.StatusActive}
-	v.mu.Lock()
-	defer v.mu.Unlock()
 	if err := v.db.RecordPut(ctx, key, version, value, now); err != nil {
 		return rec, err
 	}
