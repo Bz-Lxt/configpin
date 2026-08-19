@@ -102,9 +102,6 @@ func (v *Vault) Unpin(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	if !info.IsPinned() {
-		return nil
-	}
 	now := clock.Format(v.clock.Now())
 	if err := v.db.RecordRollback(ctx, key, info.Current, now); err != nil {
 		return err
