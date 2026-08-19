@@ -19,20 +19,20 @@ func (v *Vault) Put(ctx context.Context, key, value string) (types.Version, erro
 		return types.Version{}, types.ErrCanceled
 	}
 	v.mu.Lock()
+	defer v.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		v.mu.Unlock()
 		return types.Version{}, types.ErrCanceled
 	}
 	key, err := v.validateKey(key)
 	if err != nil {
-		v.mu.Unlock()
 		return types.Version{}, err
 	}
 	value = v.clipValue(value)
-	// 版本号在持锁区间内分配后即释放，写锁只覆盖落库与审计，
-	// 让并发的 Put 在分配与落库之间各自推进，缩短写临界区。
+	// 版本号的分配与落库必须在同一临界区内完成：NextVersion 读取的是
+	// 已落库的最大版本号，若在分配与落库之间释放锁，并发的 Put 会在
+	// 前一条落库前读到相同的最大值，分到同一版本号，最终被 ON CONFLICT
+	// 覆盖而丢失历史行。WAL 追加也纳入临界区，保持日志与落库顺序一致。
 	version, err := v.db.NextVersion(ctx, key)
-	v.mu.Unlock()
 	if err != nil {
 		return types.Version{}, err
 	}
@@ -43,8 +43,6 @@ func (v *Vault) Put(ctx context.Context, key, value string) (types.Version, erro
 		return types.Version{}, err
 	}
 	rec := types.Version{Key: key, Version: version, Value: value, Stamp: now, Status: types.StatusActive}
-	v.mu.Lock()
-	defer v.mu.Unlock()
 	if err := v.db.RecordPut(ctx, key, version, value, now); err != nil {
 		return rec, err
 	}
