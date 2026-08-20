@@ -47,8 +47,8 @@ func (b *Bus) List() []Event {
 		return out
 	}
 	out := make([]Event, 0, b.cap)
-	out = append(out, b.buf[b.head:]...)
 	out = append(out, b.buf[:b.head]...)
+	out = append(out, b.buf[b.head:]...)
 	return out
 }
 
